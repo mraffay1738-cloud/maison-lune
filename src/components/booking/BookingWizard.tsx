@@ -266,6 +266,12 @@ export function BookingWizard({
 
         {step === "details" && service && slot && date && (
           <StepPanel title="Your details" onBack={() => setStep("time")}>
+            {process.env.NEXT_PUBLIC_DEMO_MODE !== "false" && (
+              <p className="mb-5 rounded-xl bg-sage-soft px-4 py-3 text-sm text-espresso">
+                <strong className="font-semibold">Demo site:</strong> please use made-up details. Bookings are
+                visible to anyone using the public demo login.
+              </p>
+            )}
             {formState.error && !formState.slotTaken && <Alert>{formState.error}</Alert>}
             <form action={formAction} className="grid gap-5">
               <input type="hidden" name="serviceId" value={service.id} />
