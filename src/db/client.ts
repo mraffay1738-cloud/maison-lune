@@ -24,7 +24,9 @@ type Handle = {
 const PGLITE_DIR = "./.data/pglite";
 
 async function connect(): Promise<Handle> {
-  const url = process.env.DATABASE_URL;
+  // USE_PGLITE=1 forces the local database even when .env.local has a hosted
+  // DATABASE_URL, so development never touches production data.
+  const url = process.env.USE_PGLITE === "1" ? undefined : process.env.DATABASE_URL;
 
   if (url) {
     const { default: postgres } = await import("postgres");

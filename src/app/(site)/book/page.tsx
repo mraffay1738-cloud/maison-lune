@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { BookingWizard } from "@/components/booking/BookingWizard";
 import { getCatalog } from "@/lib/data/catalog";
+import { paymentsEnabled } from "@/lib/stripe";
 import { salonDate } from "@/lib/time";
 
 export const metadata: Metadata = {
@@ -38,6 +39,7 @@ async function Booking({ searchParams }: Pick<PageProps<"/book">, "searchParams"
       today={salonDate(new Date())}
       initialServiceId={serviceId}
       initialStylistId={stylistId}
+      depositsEnabled={paymentsEnabled()}
     />
   );
 }

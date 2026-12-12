@@ -1,7 +1,7 @@
 import "server-only";
-import { and, asc, count, eq, gte, inArray, lt, ne, sql, sum } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNull, lt, ne, or, sql, sum } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { bookings, services, stylists, workingHours, type BookingStatus } from "@/db/schema";
+import { bookings, emailOutbox, services, stylists, workingHours, type BookingStatus, type DepositStatus } from "@/db/schema";
 import { requireAdmin } from "@/lib/auth";
 import { addDays, salonInstant, weekdayOf } from "@/lib/time";
 
@@ -25,6 +25,9 @@ export type ScheduleBooking = {
   customerPhone: string;
   notes: string | null;
   priceCents: number;
+  depositCents: number;
+  depositStatus: DepositStatus;
+  holdExpiresAt: Date | null;
   serviceName: string;
 };
 
@@ -47,6 +50,9 @@ export async function getDaySchedule(date: string) {
         customerPhone: bookings.customerPhone,
         notes: bookings.notes,
         priceCents: bookings.priceCents,
+        depositCents: bookings.depositCents,
+        depositStatus: bookings.depositStatus,
+        holdExpiresAt: bookings.holdExpiresAt,
         serviceName: services.name,
       })
       .from(bookings)
@@ -94,7 +100,14 @@ export async function getStats(date: string) {
         missed: sql<number>`count(*) filter (where ${bookings.status} in ('cancelled', 'no_show'))`.mapWith(Number),
       })
       .from(bookings)
-      .where(range(addDays(date, -29), addDays(date, 1))),
+      // Abandoned checkouts the system released aren't real cancellations.
+      .where(
+        and(
+          range(addDays(date, -29), addDays(date, 1)),
+          ne(bookings.status, "pending_payment"),
+          or(isNull(bookings.cancelledBy), ne(bookings.cancelledBy, "system")),
+        ),
+      ),
   ]);
 
   return {
@@ -115,6 +128,7 @@ export async function getWeekAhead(date: string) {
     .from(bookings)
     .where(and(range(date, addDays(date, 7)), ne(bookings.status, "cancelled")));
 
+
   return Array.from({ length: 7 }, (_, i) => {
     const day = addDays(date, i);
     const start = salonInstant(day, 0).getTime();
@@ -124,4 +138,24 @@ export async function getWeekAhead(date: string) {
       count: rows.filter((r) => r.startsAt.getTime() >= start && r.startsAt.getTime() < end).length,
     };
   });
+}
+
+/** The latest emails the app sent (or logged, when no email provider is set up). */
+export async function getOutbox(limit = 50) {
+  await requireAdmin();
+  const db = await getDb();
+  return db
+    .select({
+      id: emailOutbox.id,
+      kind: emailOutbox.kind,
+      toEmail: emailOutbox.toEmail,
+      subject: emailOutbox.subject,
+      html: emailOutbox.html,
+      status: emailOutbox.status,
+      error: emailOutbox.error,
+      createdAt: emailOutbox.createdAt,
+    })
+    .from(emailOutbox)
+    .orderBy(desc(emailOutbox.createdAt))
+    .limit(limit);
 }

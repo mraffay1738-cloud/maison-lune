@@ -1,8 +1,18 @@
 "use server";
 
+import { refresh } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { createBooking, getAvailability } from "@/lib/data/bookings";
+import { booking, site } from "@/config/site";
+import {
+  cancelByCustomer,
+  createBooking,
+  getAppointment,
+  getAvailability,
+  startDepositCheckout,
+} from "@/lib/data/bookings";
+import { rateLimit } from "@/lib/rate-limit";
 import { isDateString } from "@/lib/time";
 
 /*
@@ -61,6 +71,12 @@ export async function submitBooking(
   _prev: BookingFormState,
   formData: FormData,
 ): Promise<BookingFormState> {
+  // Unpaid bookings hold their slot, so cap how many one visitor can make.
+  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+  if (!rateLimit(`book:${ip}`, 5, 60 * 60_000).ok) {
+    return { error: `Too many bookings from this connection. Please call us on ${site.phone}.` };
+  }
+
   const raw = Object.fromEntries(formData);
   const text = (key: string) => (typeof raw[key] === "string" ? (raw[key] as string) : "");
   const values = { name: text("name"), email: text("email"), phone: text("phone"), notes: text("notes") };
@@ -96,5 +112,40 @@ export async function submitBooking(
       : { error: "That appointment can't be booked online. Please choose again.", values };
   }
 
-  redirect(`/booking/${result.ref}`);
+  if (result.status === "pending_payment") {
+    const checkout = await startDepositCheckout(result.id);
+    if ("error" in checkout) return { error: checkout.error, slotTaken: true, values };
+    redirect(checkout.url); // Stripe Checkout; Stripe sends them back to /appointment/…
+  }
+
+  redirect(`/appointment/${result.manageToken}?new=1`);
+}
+
+/** The customer's "Pay deposit" button on their appointment page. */
+export async function payDeposit(manageToken: string): Promise<{ error: string }> {
+  const appointment = await getAppointment(String(manageToken));
+  if (!appointment || appointment.status !== "pending_payment") {
+    return { error: "This booking is no longer waiting for payment." };
+  }
+  const checkout = await startDepositCheckout(appointment.id);
+  if ("error" in checkout) return checkout;
+  redirect(checkout.url);
+}
+
+export type CancelState = { error?: string };
+
+/** The customer's "Cancel appointment" button on their appointment page. */
+export async function cancelAppointment(_prev: CancelState, formData: FormData): Promise<CancelState> {
+  const token = String(formData.get("token") ?? "");
+  const result = await cancelByCustomer(token);
+  if (!result.ok) {
+    return {
+      error:
+        result.reason === "too_late"
+          ? `Online cancellation closes ${booking.freeCancellationHours} hours before the appointment. Please call us on ${site.phone}.`
+          : "This appointment can't be cancelled online.",
+    };
+  }
+  refresh();
+  return {};
 }

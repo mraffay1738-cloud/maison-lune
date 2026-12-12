@@ -5,6 +5,7 @@
  * Usage: npm run db:seed
  * Refuses to run against DATABASE_URL (a hosted database) unless --force.
  */
+import { randomBytes } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { getHandle } from "../src/db/client";
 import {
@@ -16,11 +17,12 @@ import {
   workingHours,
   type BookingStatus,
 } from "../src/db/schema";
+import { depositFor } from "../src/config/site";
 import { hashPassword } from "../src/lib/password";
 import { newBookingRef } from "../src/lib/ref";
 import { addDays, salonDate, salonInstant, weekdayOf } from "../src/lib/time";
 
-if (process.env.DATABASE_URL && !process.argv.includes("--force")) {
+if (process.env.DATABASE_URL && process.env.USE_PGLITE !== "1" && !process.argv.includes("--force")) {
   console.error("DATABASE_URL is set. Seeding wipes all data; re-run with --force if you mean it.");
   process.exit(1);
 }
@@ -94,7 +96,7 @@ const { db, close } = await getHandle();
 
 try {
   await db.execute(
-    sql`truncate bookings, working_hours, stylist_services, stylists, services, admins restart identity cascade`,
+    sql`truncate email_outbox, bookings, working_hours, stylist_services, stylists, services, admins restart identity cascade`,
   );
 
   const insertedServices = await db
@@ -156,6 +158,12 @@ try {
           customerPhone: `+44 7700 900${String(Math.floor(rand() * 1000)).padStart(3, "0")}`,
           priceCents: service.priceCents,
           status,
+          manageToken: randomBytes(32).toString("hex"),
+          // Most online bookings paid a deposit; a salon cancellation refunded it.
+          ...(rand() < 0.7
+            ? { depositCents: depositFor(service.priceCents), depositStatus: status === "cancelled" ? "refunded" : "paid" }
+            : {}),
+          ...(status === "cancelled" ? { cancelledBy: rand() < 0.7 ? "customer" : "salon", cancelledAt: new Date() } : {}),
         });
         cursor += service.durationMin + (rand() < 0.5 ? 0 : 15);
       }

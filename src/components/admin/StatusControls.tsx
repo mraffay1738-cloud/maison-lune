@@ -5,6 +5,7 @@ import { updateBookingStatus, type StatusState } from "@/app/admin/actions";
 import type { BookingStatus } from "@/db/schema";
 
 const ACTIONS: Record<BookingStatus, { status: BookingStatus; label: string; tone: "primary" | "plain" | "danger" }[]> = {
+  pending_payment: [{ status: "cancelled", label: "Release", tone: "danger" }],
   confirmed: [
     { status: "completed", label: "Complete", tone: "primary" },
     { status: "no_show", label: "No-show", tone: "plain" },
@@ -21,7 +22,18 @@ const toneClass = {
   danger: "border border-sand bg-white text-danger hover:bg-danger-soft",
 };
 
-export function StatusControls({ bookingId, status, customer }: { bookingId: string; status: BookingStatus; customer: string }) {
+export function StatusControls({
+  bookingId,
+  status,
+  customer,
+  refundLabel,
+}: {
+  bookingId: string;
+  status: BookingStatus;
+  customer: string;
+  /** Set when cancelling will refund a paid deposit, e.g. "£12". */
+  refundLabel?: string;
+}) {
   const [state, action, pending] = useActionState<StatusState, FormData>(updateBookingStatus, {});
   return (
     <div>
@@ -36,7 +48,11 @@ export function StatusControls({ bookingId, status, customer }: { bookingId: str
             disabled={pending}
             aria-label={`${a.label}: ${customer}`}
             onClick={(e) => {
-              if (a.status === "cancelled" && !confirm(`Cancel ${customer}'s appointment?`)) e.preventDefault();
+              const question =
+                status === "pending_payment"
+                  ? `Release ${customer}'s unpaid hold?`
+                  : `Cancel ${customer}'s appointment?${refundLabel ? ` Their ${refundLabel} deposit will be refunded.` : ""} They'll get an email.`;
+              if (a.status === "cancelled" && !confirm(question)) e.preventDefault();
             }}
             className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors disabled:opacity-50 ${toneClass[a.tone]}`}
           >

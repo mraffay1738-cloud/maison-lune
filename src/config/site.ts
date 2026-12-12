@@ -38,4 +38,16 @@ export const booking = {
   minLeadMinutes: 60,
   /** How far ahead the calendar opens. */
   horizonDays: 30,
+  /** Deposit taken online when Stripe is configured: a share of the price, with a floor. */
+  deposit: { percent: 20, minCents: 1000 },
+  /** How long an unpaid booking holds its slot. Stripe Checkout allows 30 min at the least. */
+  holdMinutes: 30,
+  /** Customers can cancel online (deposit refunded) up to this many hours before. */
+  freeCancellationHours: 24,
 } as const;
+
+/** Deposit for a service price, rounded to whole pounds. Never more than the price. */
+export function depositFor(priceCents: number): number {
+  const share = Math.round((priceCents * booking.deposit.percent) / 100 / 100) * 100;
+  return Math.min(priceCents, Math.max(booking.deposit.minCents, share));
+}

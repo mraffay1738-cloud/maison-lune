@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ArrowLeft, Check, Loader2, Users } from "lucide-react";
 import { fetchSlots, submitBooking, type BookingFormState, type SlotsResult } from "@/app/(site)/book/actions";
-import { booking } from "@/config/site";
+import { booking, depositFor } from "@/config/site";
 import type { Catalog, CatalogService, CatalogStylist } from "@/lib/data/catalog";
 import { formatCalendarDate, formatDuration, formatMoney } from "@/lib/format";
 import { addDays, weekdayOf } from "@/lib/time";
@@ -25,8 +25,11 @@ export function BookingWizard({
   today,
   initialServiceId,
   initialStylistId,
+  depositsEnabled,
 }: {
   catalog: Catalog;
+  /** True when Stripe is configured: a deposit secures each booking. */
+  depositsEnabled: boolean;
   /** Salon-local "YYYY-MM-DD", computed on the server so SSR and browser agree. */
   today: string;
   initialServiceId: number | null;
@@ -289,12 +292,26 @@ export function BookingWizard({
               <Field label="Anything we should know? (optional)" name="notes" textarea maxLength={500}
                 hint="Allergies, inspiration, or if it's your first visit."
                 defaultValue={formState.values?.notes} error={formState.fieldErrors?.notes} />
-              <p className="text-sm text-cocoa">
-                Pay in the salon after your appointment. Free cancellation up to 24 hours before.
-              </p>
+              {depositsEnabled ? (
+                <p className="text-sm text-cocoa">
+                  A {formatMoney(depositFor(service.priceCents))} deposit secures your time; pay the rest in the salon.
+                  Free cancellation, with a full refund, up to {booking.freeCancellationHours} hours before.
+                  {process.env.NEXT_PUBLIC_DEMO_MODE !== "false" && (
+                    <> Stripe is in test mode: use card <span className="font-mono">4242 4242 4242 4242</span>, any future date and any CVC.</>
+                  )}
+                </p>
+              ) : (
+                <p className="text-sm text-cocoa">
+                  Pay in the salon after your appointment. Free cancellation up to {booking.freeCancellationHours} hours before.
+                </p>
+              )}
               <button type="submit" className="btn btn-primary w-full sm:w-auto" disabled={submitting}>
                 {submitting ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-                {submitting ? "Booking…" : `Confirm booking · ${formatMoney(service.priceCents)}`}
+                {submitting
+                  ? depositsEnabled ? "Holding your time…" : "Booking…"
+                  : depositsEnabled
+                    ? `Continue to pay ${formatMoney(depositFor(service.priceCents))} deposit`
+                    : `Confirm booking · ${formatMoney(service.priceCents)}`}
               </button>
             </form>
           </StepPanel>

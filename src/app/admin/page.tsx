@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { ChevronLeft, ChevronRight, ExternalLink, LogOut } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, LogOut, Mail } from "lucide-react";
 import { logout } from "@/app/admin/login/actions";
 import { StatusControls } from "@/components/admin/StatusControls";
 import { Logo } from "@/components/site/Logo";
@@ -44,6 +44,9 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/admin">, "searchPara
           </div>
           <div className="flex items-center gap-2 text-sm">
             <span className="hidden text-cocoa sm:inline">{admin.name}</span>
+            <Link href="/admin/outbox" className="btn btn-ghost !px-3 !py-2">
+              <Mail className="size-4" aria-hidden /> <span className="hidden sm:inline">Emails</span>
+            </Link>
             <Link href="/" className="btn btn-ghost !px-3 !py-2" target="_blank">
               <ExternalLink className="size-4" aria-hidden /> <span className="hidden sm:inline">Site</span>
             </Link>
@@ -156,6 +159,11 @@ function WeekBars({ days, selected }: { days: { date: string; count: number }[];
 }
 
 const statusStyle: Record<BookingStatus, { block: string; badge: string; label: string }> = {
+  pending_payment: {
+    block: "bg-white border-dashed border-clay text-cocoa",
+    badge: "bg-white text-clay-deep ring-1 ring-clay",
+    label: "Awaiting deposit",
+  },
   confirmed: { block: "bg-clay-soft border-clay text-espresso", badge: "bg-clay-soft text-clay-deep", label: "Confirmed" },
   completed: { block: "bg-sage-soft border-sage text-espresso", badge: "bg-sage-soft text-sage", label: "Completed" },
   no_show: { block: "bg-danger-soft border-danger text-espresso", badge: "bg-danger-soft text-danger", label: "No-show" },
@@ -255,15 +263,36 @@ function AppointmentList({ schedule }: { schedule: Schedule }) {
             <p className="text-cocoa">with {stylistName.get(b.stylistId) ?? "—"} · <span className="font-mono text-xs">{b.ref}</span></p>
           </div>
           <div className="flex flex-col items-start gap-2 md:items-end">
-            <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusStyle[b.status].badge}`}>
-              {statusStyle[b.status].label}
-            </span>
-            <StatusControls bookingId={b.id} status={b.status} customer={b.customerName} />
+            <div className="flex flex-wrap gap-1.5 md:justify-end">
+              <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusStyle[b.status].badge}`}>
+                {statusStyle[b.status].label}
+              </span>
+              <DepositBadge booking={b} />
+            </div>
+            <StatusControls
+              bookingId={b.id}
+              status={b.status}
+              customer={b.customerName}
+              refundLabel={b.depositStatus === "paid" ? formatMoney(b.depositCents) : undefined}
+            />
           </div>
         </li>
       ))}
     </ul>
   );
+}
+
+function DepositBadge({ booking: b }: { booking: ScheduleBooking }) {
+  if (b.depositStatus === "paid") {
+    return <span className="rounded-full bg-sage-soft px-2.5 py-0.5 text-xs font-semibold text-sage">{formatMoney(b.depositCents)} deposit paid</span>;
+  }
+  if (b.depositStatus === "refunded") {
+    return <span className="rounded-full bg-linen px-2.5 py-0.5 text-xs font-semibold text-taupe">{formatMoney(b.depositCents)} refunded</span>;
+  }
+  if (b.status === "pending_payment" && b.holdExpiresAt) {
+    return <span className="rounded-full bg-linen px-2.5 py-0.5 text-xs text-cocoa">held until {formatTime(b.holdExpiresAt)}</span>;
+  }
+  return null;
 }
 
 function DashboardSkeleton() {

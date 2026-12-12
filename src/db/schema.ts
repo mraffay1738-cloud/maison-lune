@@ -67,6 +67,7 @@ export const workingHours = pgTable(
 );
 
 export const bookingStatuses = [
+  "pending_payment",
   "confirmed",
   "completed",
   "cancelled",
@@ -95,6 +96,40 @@ export const bookings = pgTable("bookings", {
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
+
+  // Phase 2 (db/migrations/0002_deposits_emails.sql)
+  depositCents: integer("deposit_cents").notNull().default(0),
+  depositStatus: text("deposit_status").$type<DepositStatus>().notNull().default("none"),
+  stripeSessionId: text("stripe_session_id").unique(),
+  stripeCheckoutUrl: text("stripe_checkout_url"),
+  stripePaymentIntent: text("stripe_payment_intent"),
+  /** While status is pending_payment, the slot is held until this time. */
+  holdExpiresAt: timestamp("hold_expires_at", { withTimezone: true }),
+  /** Secret for the customer's private manage-booking link. */
+  manageToken: text("manage_token").notNull().unique(),
+  reminderSentAt: timestamp("reminder_sent_at", { withTimezone: true }),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: text("cancelled_by").$type<"customer" | "salon" | "system">(),
+});
+
+export type DepositStatus = "none" | "pending" | "paid" | "refunded";
+
+export const emailKinds = ["confirmation", "cancellation", "reminder"] as const;
+export type EmailKind = (typeof emailKinds)[number];
+
+export const emailOutbox = pgTable("email_outbox", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  bookingId: uuid("booking_id").references(() => bookings.id, { onDelete: "set null" }),
+  kind: text("kind").$type<EmailKind>().notNull(),
+  toEmail: text("to_email").notNull(),
+  subject: text("subject").notNull(),
+  html: text("html").notNull(),
+  textBody: text("text_body").notNull(),
+  /** sent = delivered to the provider, logged = no provider configured, failed = provider error */
+  status: text("status").$type<"sent" | "logged" | "failed">().notNull(),
+  providerId: text("provider_id"),
+  error: text("error"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const admins = pgTable("admins", {
