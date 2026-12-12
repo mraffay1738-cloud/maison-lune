@@ -43,3 +43,5 @@ next-env.d.ts
 # local PGlite database
 /.data/
 !.env.example
+.vercel
+.env*
