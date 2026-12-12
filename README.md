@@ -2,6 +2,8 @@
 
 > Maison Lune is a fictional salon created for portfolio demonstration. Names, prices and bookings are illustrative.
 
+**Live demo: [maison-lune-five.vercel.app](https://maison-lune-five.vercel.app)** · Owner dashboard: [/admin](https://maison-lune-five.vercel.app/admin) (demo login shown on the page)
+
 A full-stack online booking system for a hair salon. Customers see real-time availability and book in under a minute. The owner manages the day from a dashboard with a per-stylist diary and live revenue numbers.
 
 **Stack:** Next.js 16 (App Router, Cache Components, Server Actions) · React 19 · TypeScript · Tailwind CSS v4 · PostgreSQL · Drizzle ORM · Zod
