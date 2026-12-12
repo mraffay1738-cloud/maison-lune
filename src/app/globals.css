@@ -1,0 +1,142 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   MAISON LUNE: design tokens
+   Re-skin for a client by editing this block only.
+   ========================================================================== */
+
+@theme {
+  /* Surfaces */
+  --color-ivory: #f8f3ec;
+  --color-linen: #efe6da;
+  --color-sand: #e2d5c4;
+  --color-white: #fffdf9;
+
+  /* Ink */
+  --color-espresso: #2b201b;
+  --color-cocoa: #5a4a41;
+  --color-taupe: #8a786c;
+
+  /* Accent: clay */
+  --color-clay: #b4613f;
+  --color-clay-deep: #93492b;
+  --color-clay-soft: #f1d9cc;
+
+  /* Support */
+  --color-sage: #6f7f68;
+  --color-sage-soft: #dfe5d9;
+  --color-danger: #a83a32;
+  --color-danger-soft: #f6dcd8;
+
+  /* Typography */
+  --font-serif: var(--font-fraunces), Georgia, serif;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    background: var(--color-ivory);
+    color: var(--color-espresso);
+    font-family: var(--font-sans);
+  }
+  ::selection {
+    background: var(--color-clay-soft);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-clay);
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  .container-page {
+    width: 100%;
+    max-width: 76rem;
+    margin-inline: auto;
+    padding-inline: 1.25rem;
+  }
+  @media (min-width: 768px) {
+    .container-page {
+      padding-inline: 2rem;
+    }
+  }
+
+  .eyebrow {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--color-clay);
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 999px;
+    padding: 0.8rem 1.5rem;
+    font-size: 0.925rem;
+    font-weight: 600;
+    transition:
+      background-color 0.2s var(--ease-soft),
+      color 0.2s var(--ease-soft),
+      transform 0.2s var(--ease-soft);
+  }
+  .btn:active {
+    transform: translateY(1px);
+  }
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .btn-primary {
+    background: var(--color-espresso);
+    color: var(--color-ivory);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--color-clay-deep);
+  }
+  .btn-ghost {
+    border: 1px solid var(--color-sand);
+    color: var(--color-espresso);
+  }
+  .btn-ghost:hover:not(:disabled) {
+    background: var(--color-linen);
+  }
+
+  .field {
+    width: 100%;
+    border-radius: 0.75rem;
+    border: 1px solid var(--color-sand);
+    background: var(--color-white);
+    padding: 0.75rem 1rem;
+    font-size: 1rem;
+    transition: border-color 0.2s;
+  }
+  .field:focus {
+    outline: none;
+    border-color: var(--color-clay);
+    box-shadow: 0 0 0 3px var(--color-clay-soft);
+  }
+  .field[aria-invalid="true"] {
+    border-color: var(--color-danger);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
